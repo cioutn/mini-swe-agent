@@ -11,6 +11,43 @@ def _get_class_name_with_module(obj: Any) -> str:
     return f"{obj.__class__.__module__}.{obj.__class__.__name__}"
 
 
+def _format_messages_markdown(
+    messages: list[dict[str, Any]],
+    *,
+    exit_status: str | None = None,
+    result: str | None = None,
+) -> str:
+    lines: list[str] = ["# mini-swe-agent Trajectory", ""]
+    if exit_status is not None or result is not None:
+        lines.extend(
+            [
+                "## Summary",
+                f"- Exit status: {exit_status if exit_status is not None else ''}",
+                f"- Submission: {result if result is not None else ''}",
+                "",
+            ]
+        )
+
+    lines.append("## Conversation")
+    for message in messages:
+        role = str(message.get("role", "unknown")).capitalize()
+        content = message.get("content", "")
+        if content is None:
+            continue
+        if not isinstance(content, str):
+            content = json.dumps(content, ensure_ascii=False)
+        lines.extend(
+            [
+                f"### {role}",
+                "````text",
+                content.rstrip(),
+                "````",
+                "",
+            ]
+        )
+    return "\n".join(lines).rstrip() + "\n"
+
+
 def save_traj(
     agent: Agent | None,
     path: Path | None,
@@ -66,5 +103,9 @@ def save_traj(
 
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2))
+    markdown_path = path.with_suffix(".md")
+    markdown_path.write_text(
+        _format_messages_markdown(data.get("messages", []), exit_status=exit_status, result=result)
+    )
     if print_path:
         print_fct(f"Saved trajectory to '{path}'")
